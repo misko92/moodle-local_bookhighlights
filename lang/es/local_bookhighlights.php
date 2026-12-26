@@ -45,6 +45,7 @@ $string['deletenoteconfirm'] = '¿Eliminar este resaltado y su nota?';
 $string['highlights'] = 'Resaltados';
 $string['hint'] = 'Selecciona cualquier texto para resaltarlo o agregar una nota.';
 $string['mostpassages'] = 'Pasajes más resaltados';
+$string['move'] = 'Arrastra para mover (toca dos veces para volver abajo)';
 $string['mynotes'] = 'Mis notas ({$a})';
 $string['nobookpages'] = 'Todavía no hay páginas del libro en este curso.';
 $string['nohighlightsclass'] = 'Nadie ha resaltado nada en esta página todavía.';

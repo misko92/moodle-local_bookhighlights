@@ -132,6 +132,28 @@
     gap: .6rem;
 }
 
+.fbh-grip {
+    border: 0;
+    background: transparent;
+    color: #8a96a0;
+    font-size: 1.5rem;
+    line-height: 1;
+    padding: .3rem .35rem;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.fbh-dragging {
+    opacity: .85;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, .35);
+}
+
+.fbh-dragging .fbh-grip {
+    cursor: grabbing;
+}
+
 .fbh-docked .fbh-swatch {
     width: 2.6rem;
     height: 2.6rem;

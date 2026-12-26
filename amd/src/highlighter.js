@@ -29,7 +29,7 @@ import {buildIndex, describeRange, locate, wrap, unwrap} from 'local_bookhighlig
 const COLOURS = ['yellow', 'green', 'blue', 'pink'];
 const STRINGS = ['hint', 'teachersees', 'mynotes', 'allmyhighlights', 'classhighlights', 'addnote', 'savenote',
     'delete', 'close', 'nonote', 'colour_yellow', 'colour_green', 'colour_blue', 'colour_pink', 'notfound',
-    'notfoundinfo', 'notelabel', 'deletenoteconfirm', 'nohighlightsyet', 'thissection'];
+    'notfoundinfo', 'notelabel', 'deletenoteconfirm', 'nohighlightsyet', 'thissection', 'move'];
 
 let root;
 let cmid;
@@ -54,6 +54,39 @@ const el = (tag, cls, text) => {
         e.textContent = text;
     }
     return e;
+};
+
+/**
+ * Run fn when a button is activated. On touch screens act on the finger lifting (pointerup)
+ * rather than waiting for "click": after dragging the bar, or while iOS is busy with the text
+ * selection, the browser sometimes never turns the tap into a click. Mouse and keyboard still
+ * use click; a click right after a handled tap is ignored so fn never runs twice.
+ *
+ * @param {HTMLElement} btn
+ * @param {Function} fn
+ */
+const onTap = (btn, fn) => {
+    let down = false;
+    let tapped = 0;
+    btn.addEventListener('pointerdown', (e) => {
+        down = e.pointerType === 'touch' || e.pointerType === 'pen';
+    });
+    btn.addEventListener('pointerup', (e) => {
+        if (down && (e.pointerType === 'touch' || e.pointerType === 'pen')) {
+            down = false;
+            tapped = Date.now();
+            e.preventDefault();
+            fn(e);
+        }
+    });
+    btn.addEventListener('pointercancel', () => {
+        down = false;
+    });
+    btn.addEventListener('click', (e) => {
+        if (Date.now() - tapped > 800) {
+            fn(e);
+        }
+    });
 };
 
 const makeMark = (h) => () => {
@@ -131,18 +164,112 @@ const safeAreaBottom = () => {
     return safeBottom;
 };
 
+// Students can drag the docked box (grip handle); the spot is kept per device, as fractions
+// of the visible screen so it survives rotation, zoom and the keyboard.
+const POSKEY = 'local_bookhighlights_dockpos';
+let dragging = false;
+
+const getPos = () => {
+    try {
+        const p = JSON.parse(window.localStorage.getItem(POSKEY));
+        return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+    } catch (e) {
+        return null;
+    }
+};
+
+const setPos = (p) => {
+    try {
+        if (p) {
+            window.localStorage.setItem(POSKEY, JSON.stringify(p));
+        } else {
+            window.localStorage.removeItem(POSKEY);
+        }
+    } catch (e) {
+        // Private browsing etc.: just don't remember.
+    }
+};
+
+const viewport = () => {
+    const vv = window.visualViewport;
+    return {
+        top: vv ? vv.offsetTop : 0,
+        left: vv ? vv.offsetLeft : 0,
+        width: vv ? vv.width : document.documentElement.clientWidth,
+        height: vv ? vv.height : window.innerHeight,
+    };
+};
+
 const dock = (box) => {
+    if (dragging) {
+        return;
+    }
     box.classList.add('fbh-docked');
     box.style.visibility = 'hidden';
     box.hidden = false;
-    const vv = window.visualViewport;
-    const vh = vv ? vv.height : window.innerHeight;
-    const vtop = vv ? vv.offsetTop : 0;
-    const vleft = vv ? vv.offsetLeft : 0;
-    const vw = vv ? vv.width : document.documentElement.clientWidth;
-    box.style.top = Math.max(vtop + 8, vtop + vh - box.offsetHeight - 16 - safeAreaBottom()) + 'px';
-    box.style.left = Math.max(vleft + 8, vleft + (vw - box.offsetWidth) / 2) + 'px';
+    const v = viewport();
+    const w = box.offsetWidth;
+    const h = box.offsetHeight;
+    const pos = getPos();
+    let left = pos ? v.left + pos.x * v.width - w / 2 : v.left + (v.width - w) / 2;
+    let top = pos ? v.top + pos.y * v.height : v.top + v.height - h - 16 - safeAreaBottom();
+    left = Math.max(v.left + 8, Math.min(left, v.left + v.width - w - 8));
+    top = Math.max(v.top + 8, Math.min(top, v.top + v.height - h - 8 - safeAreaBottom()));
+    box.style.left = left + 'px';
+    box.style.top = top + 'px';
     box.style.visibility = '';
+};
+
+const makeGrip = (box) => {
+    const grip = el('button', 'fbh-grip', '⠿');
+    grip.type = 'button';
+    grip.title = str.move;
+    grip.setAttribute('aria-label', str.move);
+    let sx = 0;
+    let sy = 0;
+    let bl = 0;
+    let bt = 0;
+    grip.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        grip.setPointerCapture(e.pointerId);
+        dragging = true;
+        toolbarBusy = true;
+        sx = e.clientX;
+        sy = e.clientY;
+        bl = parseFloat(box.style.left) || 0;
+        bt = parseFloat(box.style.top) || 0;
+        box.classList.add('fbh-dragging');
+    });
+    grip.addEventListener('pointermove', (e) => {
+        if (!dragging) {
+            return;
+        }
+        box.style.left = (bl + e.clientX - sx) + 'px';
+        box.style.top = (bt + e.clientY - sy) + 'px';
+    });
+    const end = () => {
+        if (!dragging) {
+            return;
+        }
+        dragging = false;
+        box.classList.remove('fbh-dragging');
+        const v = viewport();
+        setPos({
+            x: (parseFloat(box.style.left) - v.left + box.offsetWidth / 2) / v.width,
+            y: (parseFloat(box.style.top) - v.top) / v.height,
+        });
+        dock(box); // Clamp back on screen.
+        setTimeout(() => {
+            toolbarBusy = false;
+        }, 600);
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('dblclick', () => {
+        setPos(null);
+        dock(box);
+    });
+    return grip;
 };
 
 const redock = () => {
@@ -216,17 +343,20 @@ const buildToolbar = () => {
     toolbar = el('div', 'fbh-ui fbh-toolbar');
     toolbar.hidden = true;
     toolbar.setAttribute('role', 'toolbar');
+    if (isTouch()) {
+        toolbar.appendChild(makeGrip(toolbar));
+    }
     COLOURS.forEach((c) => {
         const b = el('button', 'fbh-swatch fbh-' + c);
         b.type = 'button';
         b.title = str['colour_' + c];
         b.setAttribute('aria-label', str['colour_' + c]);
-        b.addEventListener('click', () => createFromPending(c, false));
+        onTap(b, () => createFromPending(c, false));
         toolbar.appendChild(b);
     });
     const n = el('button', 'fbh-notebtn', '📝 ' + str.addnote);
     n.type = 'button';
-    n.addEventListener('click', () => createFromPending(lastColour, true));
+    onTap(n, () => createFromPending(lastColour, true));
     toolbar.appendChild(n);
     // Keep the text selection alive while a button is pressed (desktop + iPad).
     const busy = (e) => {
@@ -297,12 +427,15 @@ const openPopover = (id, focusnote) => {
     popover.innerHTML = '';
     popover.dataset.id = id;
     const top = el('div', 'fbh-poprow');
+    if (isTouch()) {
+        top.appendChild(makeGrip(popover));
+    }
     COLOURS.forEach((c) => {
         const b = el('button', 'fbh-swatch fbh-' + c + (item.h.colour === c ? ' fbh-current' : ''));
         b.type = 'button';
         b.title = str['colour_' + c];
         b.setAttribute('aria-label', str['colour_' + c]);
-        b.addEventListener('click', () => {
+        onTap(b, () => {
             saveItem(item, {colour: c});
             lastColour = c;
             popover.querySelectorAll('.fbh-swatch').forEach((s) => s.classList.toggle('fbh-current', s === b));
@@ -311,12 +444,12 @@ const openPopover = (id, focusnote) => {
     });
     const del = el('button', 'fbh-linkbtn fbh-del', str.delete);
     del.type = 'button';
-    del.addEventListener('click', () => deleteItem(item));
+    onTap(del, () => deleteItem(item));
     top.appendChild(del);
     const x = el('button', 'fbh-linkbtn fbh-x', '×');
     x.type = 'button';
     x.setAttribute('aria-label', str.close);
-    x.addEventListener('click', hidePopover);
+    onTap(x, hidePopover);
     top.appendChild(x);
     popover.appendChild(top);
 
@@ -328,7 +461,7 @@ const openPopover = (id, focusnote) => {
     popover.appendChild(ta);
     const save = el('button', 'btn btn-primary btn-sm fbh-save', str.savenote);
     save.type = 'button';
-    save.addEventListener('click', async() => {
+    onTap(save, async() => {
         await saveItem(item, {note: ta.value.trim()});
         hidePopover();
     });
