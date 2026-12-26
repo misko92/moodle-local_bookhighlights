@@ -10,6 +10,10 @@ students highlighted.
 - **My notes** (in the bar under the section header) opens a side drawer that lists this section's highlights in
   reading order. Tap one to jump to it.
 - **All my highlights** lists every highlight and note in the course by page, and you can print it.
+- **Print** prints the section with the student's own highlights, followed by a list of their notes
+  (or save it as a PDF from the print dialog).
+- On phones and tablets the toolbar sits at the bottom of the screen so the system copy/look-up menu
+  does not cover it. Students can drag it by its handle to where they like; double-tap the handle to put it back.
 - The bar tells students that their teacher can see their highlights and notes.
 
 ## Teachers
@@ -18,6 +22,20 @@ students highlighted.
 - Each page opens as a heatmap: the darker the text, the more students highlighted it. A side list
   ranks the most-highlighted passages. Tap a passage to see who highlighted it and their notes.
   You can also filter by group or by a single student.
+
+## Making a book page
+The plugin works on Page activities whose content has this shape:
+
+```html
+<div class="fhb">
+  <header class="fhb-head"> ... <h2 class="fhb-title">Section title</h2> ... </header>
+  <div class="fhb-body"> ... the section text ... </div>
+</div>
+```
+
+The highlight bar goes under `.fhb-head` and only text inside `.fhb-body` can be highlighted.
+Pages without `class="fhb"` are left alone. Elements with the class `fhb-video` are skipped when
+highlighting.
 
 ## How highlights survive edits
 Each highlight is stored by the text it covers plus up to 64 characters on each side and a position hint,
