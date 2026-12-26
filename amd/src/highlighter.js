@@ -29,7 +29,7 @@ import {buildIndex, describeRange, locate, wrap, unwrap} from 'local_bookhighlig
 const COLOURS = ['yellow', 'green', 'blue', 'pink'];
 const STRINGS = ['hint', 'teachersees', 'mynotes', 'allmyhighlights', 'classhighlights', 'addnote', 'savenote',
     'delete', 'close', 'nonote', 'colour_yellow', 'colour_green', 'colour_blue', 'colour_pink', 'notfound',
-    'notfoundinfo', 'notelabel', 'deletenoteconfirm', 'nohighlightsyet', 'thissection', 'move'];
+    'notfoundinfo', 'notelabel', 'deletenoteconfirm', 'nohighlightsyet', 'thissection', 'move', 'print', 'mynotesprint'];
 
 let root;
 let cmid;
@@ -475,6 +475,69 @@ const openPopover = (id, focusnote) => {
     }
 };
 
+// ---------- Print (with my highlights + notes) ----------
+
+const MARKCSS = '.fbh-hl{color:inherit;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.fbh-hl.fbh-yellow{background:#fff176}.fbh-hl.fbh-green{background:#b9f6ca}' +
+    '.fbh-hl.fbh-blue{background:#b3e5fc}.fbh-hl.fbh-pink{background:#f8bbd0}' +
+    '.fbh-pn{break-inside:avoid;margin:0 0 .7rem;padding-left:.6rem;border-left:5px solid #ccc}' +
+    '.fbh-pn.fbh-c-yellow{border-color:#fdd835}.fbh-pn.fbh-c-green{border-color:#43a047}' +
+    '.fbh-pn.fbh-c-blue{border-color:#29b6f6}.fbh-pn.fbh-c-pink{border-color:#ec407a}' +
+    '.fbh-pnq{font-style:italic}.fbh-pnn{white-space:pre-wrap;font-family:sans-serif;font-size:.95em;margin-top:.15rem}';
+
+const printBook = () => {
+    const book = root.closest('.fhb');
+    const clone = book.cloneNode(true);
+    clone.querySelectorAll('.fbh-ui, .fhb-pdf').forEach((n) => n.remove());
+    const withnotes = [...items.values()].filter((i) => i.h.note).sort((a, b) => a.start - b.start);
+    if (withnotes.length) {
+        const sec = el('section', 'fhb-keyterms');
+        sec.appendChild(el('h3', 'fhb-h3', str.mynotesprint));
+        withnotes.forEach((i) => {
+            const row = el('div', 'fbh-pn fbh-c-' + i.h.colour);
+            row.appendChild(el('div', 'fbh-pnq', '“' + i.h.quote + '”'));
+            row.appendChild(el('div', 'fbh-pnn', i.h.note));
+            sec.appendChild(row);
+        });
+        clone.querySelector('.fhb-body').appendChild(sec);
+    }
+    const styles = [...book.parentElement.querySelectorAll('style')].map((st) => st.outerHTML).join('');
+    const title = (book.querySelector('.fhb-title') || {}).textContent || document.title;
+    const w = window.open('', '_blank');
+    if (!w) {
+        window.print();
+        return;
+    }
+    const doc = w.document;
+    doc.open();
+    doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
+        '<title></title>' + styles + '<style>' + MARKCSS + '</style></head>' +
+        '<body style="margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif"></body></html>');
+    doc.close();
+    doc.title = title;
+    doc.body.appendChild(doc.importNode(clone, true));
+    const go = () => {
+        w.focus();
+        w.print();
+    };
+    const imgs = [...doc.images].filter((im) => !im.complete);
+    if (!imgs.length) {
+        setTimeout(go, 200);
+    } else {
+        let left = imgs.length;
+        const done = () => {
+            left--;
+            if (left === 0) {
+                setTimeout(go, 200);
+            }
+        };
+        imgs.forEach((im) => {
+            im.addEventListener('load', done);
+            im.addEventListener('error', done);
+        });
+    }
+};
+
 // ---------- Drawer ----------
 
 const flash = (item) => {
@@ -567,6 +630,10 @@ const buildBar = (courseid, canviewall) => {
         drawer.classList.toggle('fbh-open');
     });
     actions.appendChild(open);
+    const pr = el('button', 'btn btn-sm btn-outline-secondary fbh-printbtn', str.print);
+    pr.type = 'button';
+    pr.addEventListener('click', printBook);
+    actions.appendChild(pr);
     const all = el('a', 'btn btn-sm btn-link', str.allmyhighlights);
     all.href = M.cfg.wwwroot + '/local/bookhighlights/mine.php?id=' + courseid;
     actions.appendChild(all);
@@ -618,7 +685,8 @@ export const init = async(cm, courseid, canviewall) => {
     }
     root.addEventListener('click', (e) => {
         const mark = e.target.closest('.fbh-hl');
-        if (mark && window.getSelection().isCollapsed) {
+        // A tap on a link (e.g. a glossary term) inside a highlight belongs to the link.
+        if (mark && !e.target.closest('a') && window.getSelection().isCollapsed) {
             openPopover(parseInt(mark.dataset.id, 10), false);
         }
     });

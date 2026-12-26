@@ -47,6 +47,7 @@ $string['hint'] = 'Selecciona cualquier texto para resaltarlo o agregar una nota
 $string['mostpassages'] = 'Pasajes más resaltados';
 $string['move'] = 'Arrastra para mover (toca dos veces para volver abajo)';
 $string['mynotes'] = 'Mis notas ({$a})';
+$string['mynotesprint'] = 'Mis notas';
 $string['nobookpages'] = 'Todavía no hay páginas del libro en este curso.';
 $string['nohighlightsclass'] = 'Nadie ha resaltado nada en esta página todavía.';
 $string['nohighlightsyet'] = 'Todavía no has resaltado nada en esta página. Selecciona un texto para empezar.';

@@ -47,6 +47,7 @@ $string['hint'] = 'Select any text to highlight it or add a note.';
 $string['mostpassages'] = 'Most highlighted passages';
 $string['move'] = 'Drag to move (double-tap to put it back at the bottom)';
 $string['mynotes'] = 'My notes ({$a})';
+$string['mynotesprint'] = 'My notes';
 $string['nobookpages'] = 'There are no book pages in this course yet.';
 $string['nohighlightsclass'] = 'No one has highlighted anything on this page yet.';
 $string['nohighlightsyet'] = 'You haven\'t highlighted anything on this page yet. Select some text to start.';
