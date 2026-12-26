@@ -113,7 +113,51 @@ const selectionInRoot = () => {
     return range.toString().trim() ? range : null;
 };
 
+// Touch screens (iPad, iPhone): iOS draws its own Copy / Look Up / Translate menu next to the
+// selection, above OR below it, so anything placed near the selection gets covered. There we
+// dock the toolbar and the note popover at the bottom of the visible screen instead (like
+// e-reader apps), and keep them above the on-screen keyboard via visualViewport.
+const isTouch = () => navigator.maxTouchPoints > 0 || window.matchMedia('(any-pointer: coarse)').matches;
+
+let safeBottom = null;
+const safeAreaBottom = () => {
+    if (safeBottom === null) {
+        const probe = el('div', 'fbh-ui');
+        probe.style.cssText = 'position:fixed;bottom:0;height:env(safe-area-inset-bottom, 0px);visibility:hidden';
+        document.body.appendChild(probe);
+        safeBottom = probe.offsetHeight || 0;
+        probe.remove();
+    }
+    return safeBottom;
+};
+
+const dock = (box) => {
+    box.classList.add('fbh-docked');
+    box.style.visibility = 'hidden';
+    box.hidden = false;
+    const vv = window.visualViewport;
+    const vh = vv ? vv.height : window.innerHeight;
+    const vtop = vv ? vv.offsetTop : 0;
+    const vleft = vv ? vv.offsetLeft : 0;
+    const vw = vv ? vv.width : document.documentElement.clientWidth;
+    box.style.top = Math.max(vtop + 8, vtop + vh - box.offsetHeight - 16 - safeAreaBottom()) + 'px';
+    box.style.left = Math.max(vleft + 8, vleft + (vw - box.offsetWidth) / 2) + 'px';
+    box.style.visibility = '';
+};
+
+const redock = () => {
+    [toolbar, popover].forEach((box) => {
+        if (box && !box.hidden && box.classList.contains('fbh-docked')) {
+            dock(box);
+        }
+    });
+};
+
 const placeNear = (box, rect) => {
+    if (isTouch()) {
+        dock(box);
+        return;
+    }
     box.style.visibility = 'hidden';
     box.hidden = false;
     const w = box.offsetWidth;
@@ -434,6 +478,11 @@ export const init = async(cm, courseid, canviewall) => {
     updateCount();
 
     document.addEventListener('selectionchange', onSelectionChange);
+    if (window.visualViewport) {
+        // Keep docked boxes at the bottom of what's visible (zoom, scrolling, on-screen keyboard).
+        window.visualViewport.addEventListener('resize', redock);
+        window.visualViewport.addEventListener('scroll', redock);
+    }
     root.addEventListener('click', (e) => {
         const mark = e.target.closest('.fbh-hl');
         if (mark && window.getSelection().isCollapsed) {
