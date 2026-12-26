@@ -12,8 +12,8 @@
         <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Course module of the book page"/>
         <FIELD NAME="colour" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="yellow" SEQUENCE="false"/>
         <FIELD NAME="quote" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Highlighted text (whitespace collapsed)"/>
-        <FIELD NAME="prefix" TYPE="char" LENGTH="255" NOTNULL="true" DEFAULT="" SEQUENCE="false" COMMENT="Text just before the quote, for re-anchoring"/>
-        <FIELD NAME="suffix" TYPE="char" LENGTH="255" NOTNULL="true" DEFAULT="" SEQUENCE="false" COMMENT="Text just after the quote, for re-anchoring"/>
+        <FIELD NAME="prefix" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Text just before the quote, for re-anchoring"/>
+        <FIELD NAME="suffix" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Text just after the quote, for re-anchoring"/>
         <FIELD NAME="pos" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Character position hint in the page text"/>
         <FIELD NAME="note" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Student's note (plain text)"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
