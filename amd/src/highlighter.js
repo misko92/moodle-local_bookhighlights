@@ -1,0 +1,460 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Student highlighter for book pages: select text -> colour / note; "My notes" drawer.
+ *
+ * @module     local_bookhighlights/highlighter
+ * @copyright  2026 misko92
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import Ajax from 'core/ajax';
+import Notification from 'core/notification';
+import {getStrings} from 'core/str';
+import {buildIndex, describeRange, locate, wrap, unwrap} from 'local_bookhighlights/anchor';
+
+const COLOURS = ['yellow', 'green', 'blue', 'pink'];
+const STRINGS = ['hint', 'teachersees', 'mynotes', 'allmyhighlights', 'classhighlights', 'addnote', 'savenote',
+    'delete', 'close', 'nonote', 'colour_yellow', 'colour_green', 'colour_blue', 'colour_pink', 'notfound',
+    'notfoundinfo', 'notelabel', 'deletenoteconfirm', 'nohighlightsyet', 'thissection'];
+
+let root;
+let cmid;
+let str = {};
+const items = new Map(); // Id -> {h, els, start}.
+let toolbar;
+let popover;
+let drawer;
+let countEl;
+let pendingRange = null;
+let toolbarBusy = false;
+let lastColour = 'yellow';
+
+const call = (methodname, args) => Ajax.call([{methodname, args}])[0];
+
+const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) {
+        e.className = cls;
+    }
+    if (text !== undefined) {
+        e.textContent = text;
+    }
+    return e;
+};
+
+const makeMark = (h) => () => {
+    const m = el('mark', 'fbh-hl fbh-' + h.colour);
+    m.dataset.id = h.id;
+    if (h.note) {
+        m.classList.add('fbh-hasnote');
+    }
+    return m;
+};
+
+const render = (h) => {
+    const idx = buildIndex(root);
+    const loc = locate(idx.text, h);
+    if (!loc) {
+        items.set(h.id, {h, els: [], start: Infinity});
+        return;
+    }
+    const els = wrap(root, loc.start, loc.end, makeMark(h));
+    items.set(h.id, {h, els, start: loc.start});
+};
+
+const refreshMarks = (item) => {
+    item.els.forEach((m) => {
+        COLOURS.forEach((c) => m.classList.remove('fbh-' + c));
+        m.classList.add('fbh-' + item.h.colour);
+        m.classList.toggle('fbh-hasnote', !!item.h.note);
+    });
+};
+
+const updateCount = () => {
+    countEl.textContent = str.mynotes.replace('{$a}', items.size);
+    if (drawer && drawer.classList.contains('fbh-open')) {
+        fillDrawer();
+    }
+};
+
+// ---------- Selection toolbar ----------
+
+const selectionInRoot = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+        return null;
+    }
+    const r = sel.getRangeAt(0);
+    if (!root.contains(r.commonAncestorContainer) && !r.intersectsNode(root)) {
+        return null;
+    }
+    const range = r.cloneRange();
+    // Clamp to the book text.
+    if (!root.contains(range.startContainer)) {
+        range.setStart(root, 0);
+    }
+    if (!root.contains(range.endContainer)) {
+        range.setEnd(root, root.childNodes.length);
+    }
+    return range.toString().trim() ? range : null;
+};
+
+const placeNear = (box, rect) => {
+    box.style.visibility = 'hidden';
+    box.hidden = false;
+    const w = box.offsetWidth;
+    const left = Math.max(8, Math.min(window.scrollX + rect.left + rect.width / 2 - w / 2,
+        window.scrollX + document.documentElement.clientWidth - w - 8));
+    box.style.left = left + 'px';
+    box.style.top = (window.scrollY + rect.bottom + 10) + 'px';
+    box.style.visibility = '';
+};
+
+const hideToolbar = () => {
+    toolbar.hidden = true;
+    pendingRange = null;
+};
+
+const onSelectionChange = () => {
+    clearTimeout(onSelectionChange.t);
+    onSelectionChange.t = setTimeout(() => {
+        const range = selectionInRoot();
+        if (range) {
+            pendingRange = range;
+            hidePopover();
+            placeNear(toolbar, range.getBoundingClientRect());
+        } else if (!toolbarBusy) {
+            hideToolbar();
+        }
+    }, 250);
+};
+
+const createFromPending = async(colour, withnote) => {
+    if (!pendingRange) {
+        return;
+    }
+    const sel = describeRange(root, pendingRange);
+    hideToolbar();
+    window.getSelection().removeAllRanges();
+    if (!sel) {
+        return;
+    }
+    lastColour = colour;
+    try {
+        const res = await call('local_bookhighlights_save_highlight',
+            {cmid, id: 0, colour, note: '', quote: sel.quote, prefix: sel.prefix, suffix: sel.suffix, pos: sel.pos});
+        const h = {id: res.id, colour, note: '', ...sel};
+        render(h);
+        updateCount();
+        if (withnote) {
+            openPopover(h.id, true);
+        }
+    } catch (e) {
+        Notification.exception(e);
+    }
+};
+
+const buildToolbar = () => {
+    toolbar = el('div', 'fbh-ui fbh-toolbar');
+    toolbar.hidden = true;
+    toolbar.setAttribute('role', 'toolbar');
+    COLOURS.forEach((c) => {
+        const b = el('button', 'fbh-swatch fbh-' + c);
+        b.type = 'button';
+        b.title = str['colour_' + c];
+        b.setAttribute('aria-label', str['colour_' + c]);
+        b.addEventListener('click', () => createFromPending(c, false));
+        toolbar.appendChild(b);
+    });
+    const n = el('button', 'fbh-notebtn', '📝 ' + str.addnote);
+    n.type = 'button';
+    n.addEventListener('click', () => createFromPending(lastColour, true));
+    toolbar.appendChild(n);
+    // Keep the text selection alive while a button is pressed (desktop + iPad).
+    const busy = (e) => {
+        toolbarBusy = true;
+        e.preventDefault();
+        setTimeout(() => {
+            toolbarBusy = false;
+        }, 600);
+    };
+    toolbar.addEventListener('mousedown', busy);
+    toolbar.addEventListener('touchstart', () => {
+        toolbarBusy = true;
+        setTimeout(() => {
+            toolbarBusy = false;
+        }, 600);
+    }, {passive: true});
+    document.body.appendChild(toolbar);
+};
+
+// ---------- Popover for an existing highlight ----------
+
+const hidePopover = () => {
+    if (popover) {
+        popover.hidden = true;
+        popover.dataset.id = '';
+    }
+};
+
+const saveItem = async(item, changes) => {
+    const old = {...item.h};
+    Object.assign(item.h, changes);
+    refreshMarks(item);
+    try {
+        await call('local_bookhighlights_save_highlight', {cmid, id: item.h.id, colour: item.h.colour, note: item.h.note});
+        updateCount();
+    } catch (e) {
+        Object.assign(item.h, old);
+        refreshMarks(item);
+        Notification.exception(e);
+    }
+};
+
+const deleteItem = async(item) => {
+    if (item.h.note && !window.confirm(str.deletenoteconfirm)) {
+        return;
+    }
+    try {
+        await call('local_bookhighlights_delete_highlight', {cmid, id: item.h.id});
+        unwrap(item.els);
+        items.delete(item.h.id);
+        hidePopover();
+        updateCount();
+    } catch (e) {
+        Notification.exception(e);
+    }
+};
+
+const openPopover = (id, focusnote) => {
+    const item = items.get(id);
+    if (!item || !item.els.length) {
+        return;
+    }
+    hideToolbar();
+    if (!popover) {
+        popover = el('div', 'fbh-ui fbh-popover');
+        document.body.appendChild(popover);
+    }
+    popover.innerHTML = '';
+    popover.dataset.id = id;
+    const top = el('div', 'fbh-poprow');
+    COLOURS.forEach((c) => {
+        const b = el('button', 'fbh-swatch fbh-' + c + (item.h.colour === c ? ' fbh-current' : ''));
+        b.type = 'button';
+        b.title = str['colour_' + c];
+        b.setAttribute('aria-label', str['colour_' + c]);
+        b.addEventListener('click', () => {
+            saveItem(item, {colour: c});
+            lastColour = c;
+            popover.querySelectorAll('.fbh-swatch').forEach((s) => s.classList.toggle('fbh-current', s === b));
+        });
+        top.appendChild(b);
+    });
+    const del = el('button', 'fbh-linkbtn fbh-del', str.delete);
+    del.type = 'button';
+    del.addEventListener('click', () => deleteItem(item));
+    top.appendChild(del);
+    const x = el('button', 'fbh-linkbtn fbh-x', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', str.close);
+    x.addEventListener('click', hidePopover);
+    top.appendChild(x);
+    popover.appendChild(top);
+
+    const ta = el('textarea', 'fbh-note');
+    ta.rows = 3;
+    ta.placeholder = str.notelabel;
+    ta.setAttribute('aria-label', str.notelabel);
+    ta.value = item.h.note || '';
+    popover.appendChild(ta);
+    const save = el('button', 'btn btn-primary btn-sm fbh-save', str.savenote);
+    save.type = 'button';
+    save.addEventListener('click', async() => {
+        await saveItem(item, {note: ta.value.trim()});
+        hidePopover();
+    });
+    popover.appendChild(save);
+
+    const rect = item.els[0].getBoundingClientRect();
+    const lastrect = item.els[item.els.length - 1].getBoundingClientRect();
+    placeNear(popover, {left: rect.left, width: rect.width, bottom: lastrect.bottom});
+    if (focusnote) {
+        ta.focus({preventScroll: true});
+    }
+};
+
+// ---------- Drawer ----------
+
+const flash = (item) => {
+    if (!item.els.length) {
+        return;
+    }
+    item.els[0].scrollIntoView({behavior: 'smooth', block: 'center'});
+    item.els.forEach((m) => {
+        m.classList.remove('fbh-flash');
+        void m.offsetWidth; // Restart the animation.
+        m.classList.add('fbh-flash');
+    });
+};
+
+const fillDrawer = () => {
+    const list = drawer.querySelector('.fbh-list');
+    list.innerHTML = '';
+    const sorted = [...items.values()].sort((a, b) => a.start - b.start || a.h.id - b.h.id);
+    if (!sorted.length) {
+        list.appendChild(el('p', 'fbh-empty', str.nohighlightsyet));
+    }
+    let orphanhead = false;
+    sorted.forEach((item) => {
+        if (!item.els.length && !orphanhead) {
+            orphanhead = true;
+            list.appendChild(el('h4', 'fbh-orphanhead', str.notfound));
+            list.appendChild(el('p', 'fbh-empty', str.notfoundinfo));
+        }
+        const card = el('div', 'fbh-card fbh-c-' + item.h.colour);
+        const q = item.h.quote.length > 220 ? item.h.quote.slice(0, 220) + '…' : item.h.quote;
+        card.appendChild(el('div', 'fbh-quote', q));
+        card.appendChild(el('div', item.h.note ? 'fbh-cardnote' : 'fbh-cardnote fbh-muted', item.h.note || str.nonote));
+        if (item.els.length) {
+            card.tabIndex = 0;
+            card.setAttribute('role', 'button');
+            const go = () => {
+                flash(item);
+                if (window.matchMedia('(max-width: 900px)').matches) {
+                    drawer.classList.remove('fbh-open');
+                }
+            };
+            card.addEventListener('click', go);
+            card.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    go();
+                }
+            });
+        } else {
+            const d = el('button', 'fbh-linkbtn fbh-del', str.delete);
+            d.type = 'button';
+            d.addEventListener('click', () => deleteItem(item));
+            card.appendChild(d);
+        }
+        list.appendChild(card);
+    });
+};
+
+const buildDrawer = (title) => {
+    drawer = el('aside', 'fbh-ui fbh-drawer');
+    drawer.setAttribute('aria-label', str.mynotes.replace('{$a}', ''));
+    const head = el('div', 'fbh-drawerhead');
+    const h = el('div');
+    h.appendChild(el('div', 'fbh-drawerkicker', str.thissection));
+    h.appendChild(el('div', 'fbh-drawertitle', title));
+    head.appendChild(h);
+    const x = el('button', 'fbh-linkbtn fbh-x', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', str.close);
+    x.addEventListener('click', () => drawer.classList.remove('fbh-open'));
+    head.appendChild(x);
+    drawer.appendChild(head);
+    drawer.appendChild(el('div', 'fbh-list'));
+    document.body.appendChild(drawer);
+};
+
+const buildBar = (courseid, canviewall) => {
+    const bar = el('div', 'fbh-ui fbh-bar');
+    const info = el('div', 'fbh-barinfo');
+    info.appendChild(el('span', 'fbh-hint', '🖍 ' + str.hint));
+    info.appendChild(el('span', 'fbh-teachersees', str.teachersees));
+    bar.appendChild(info);
+    const actions = el('div', 'fbh-baractions');
+    const open = el('button', 'btn btn-sm btn-outline-secondary fbh-open-drawer');
+    open.type = 'button';
+    countEl = el('span', '', '');
+    open.appendChild(countEl);
+    open.addEventListener('click', () => {
+        fillDrawer();
+        drawer.classList.toggle('fbh-open');
+    });
+    actions.appendChild(open);
+    const all = el('a', 'btn btn-sm btn-link', str.allmyhighlights);
+    all.href = M.cfg.wwwroot + '/local/bookhighlights/mine.php?id=' + courseid;
+    actions.appendChild(all);
+    if (canviewall) {
+        const rep = el('a', 'btn btn-sm btn-link', str.classhighlights);
+        rep.href = M.cfg.wwwroot + '/local/bookhighlights/report.php?cmid=' + cmid;
+        actions.appendChild(rep);
+    }
+    bar.appendChild(actions);
+    const head = root.closest('.fhb').querySelector('.fhb-head');
+    head.after(bar);
+};
+
+/**
+ * Start the highlighter.
+ *
+ * @param {number} cm course module id
+ * @param {number} courseid
+ * @param {boolean} canviewall teacher: show the class report link
+ */
+export const init = async(cm, courseid, canviewall) => {
+    root = document.querySelector('.fhb .fhb-body');
+    if (!root) {
+        return;
+    }
+    cmid = cm;
+    const values = await getStrings(STRINGS.map((key) => ({key, component: 'local_bookhighlights'})));
+    STRINGS.forEach((k, i) => {
+        str[k] = values[i];
+    });
+    const titleEl = root.closest('.fhb').querySelector('.fhb-title');
+    buildBar(courseid, canviewall);
+    buildToolbar();
+    buildDrawer(titleEl ? titleEl.textContent : '');
+
+    try {
+        const res = await call('local_bookhighlights_get_highlights', {cmid});
+        res.highlights.forEach(render);
+    } catch (e) {
+        Notification.exception(e);
+    }
+    updateCount();
+
+    document.addEventListener('selectionchange', onSelectionChange);
+    root.addEventListener('click', (e) => {
+        const mark = e.target.closest('.fbh-hl');
+        if (mark && window.getSelection().isCollapsed) {
+            openPopover(parseInt(mark.dataset.id, 10), false);
+        }
+    });
+    document.addEventListener('mousedown', (e) => {
+        if (popover && !popover.hidden && !popover.contains(e.target) && !e.target.closest('.fbh-hl')) {
+            hidePopover();
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            hidePopover();
+            hideToolbar();
+            drawer.classList.remove('fbh-open');
+        }
+    });
+
+    const m = /^#fbh-(\d+)$/.exec(window.location.hash);
+    if (m && items.has(parseInt(m[1], 10))) {
+        setTimeout(() => flash(items.get(parseInt(m[1], 10))), 300);
+    }
+};
