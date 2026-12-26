@@ -400,8 +400,14 @@ const saveItem = async(item, changes) => {
 };
 
 const deleteItem = async(item) => {
-    if (item.h.note && !window.confirm(str.deletenoteconfirm)) {
-        return;
+    if (item.h.note) {
+        // The popover sits above Moodle's modals, so close it before asking.
+        hidePopover();
+        try {
+            await Notification.deleteCancelPromise(str.delete, str.deletenoteconfirm, str.delete);
+        } catch (e) {
+            return; // Cancelled.
+        }
     }
     try {
         await call('local_bookhighlights_delete_highlight', {cmid, id: item.h.id});

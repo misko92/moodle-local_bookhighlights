@@ -32,7 +32,7 @@ const STRINGS = ['summary', 'allstudents', 'mostpassages', 'nstudents', 'nohighl
 let root;
 let side;
 let str = {};
-let spans = [];   // Located highlights.
+let spans = []; // Located highlights.
 let orphans = 0;
 let marks = [];
 
