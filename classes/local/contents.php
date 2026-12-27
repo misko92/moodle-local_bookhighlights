@@ -97,7 +97,9 @@ class contents {
             'aria-label' => $str('tocclose'), 'title' => $str('tocclose')]);
         $out .= html_writer::end_div();
         foreach ($groups as $g) {
-            $out .= html_writer::start_tag('details', ['class' => 'fbh-tocgroup'] + ($g['current'] ? ['open' => 'open'] : []));
+            // Same name on every topic: opening one closes the others (accordion).
+            $attrs = ['class' => 'fbh-tocgroup', 'name' => 'fbh-tocgroup'] + ($g['current'] ? ['open' => 'open'] : []);
+            $out .= html_writer::start_tag('details', $attrs);
             $out .= html_writer::tag('summary', $g['name']);
             $out .= html_writer::start_tag('ul');
             foreach ($g['items'] as $cm) {
