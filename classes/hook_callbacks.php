@@ -27,7 +27,7 @@ use local_bookhighlights\local\book;
  */
 class hook_callbacks {
     /**
-     * Load the highlighter on book pages.
+     * Add the book menu and load the highlighter on book pages.
      *
      * @param \core\hook\output\before_footer_html_generation $hook
      */
@@ -36,8 +36,21 @@ class hook_callbacks {
         if (during_initial_install() || $PAGE->pagetype !== 'mod-page-view' || !$PAGE->cm) {
             return;
         }
+        if (!book::is_book_cm($PAGE->cm)) {
+            return;
+        }
+        $toc = \local_bookhighlights\local\contents::html($PAGE->cm);
+        if ($toc !== '') {
+            $PAGE->requires->js_call_amd('local_bookhighlights/toc', 'init');
+        }
         $context = \context_module::instance($PAGE->cm->id);
-        if (!has_capability('local/bookhighlights:highlight', $context) || !book::is_book_cm($PAGE->cm)) {
+        $canhighlight = has_capability('local/bookhighlights:highlight', $context);
+        $slot = $canhighlight ? \local_bookhighlights\local\contents::bar_slot() : '';
+        if ($toc . $slot !== '') {
+            // Placed before the first paint by a small inline script, so nothing jumps when the JS loads.
+            $hook->add_html($toc . $slot . \local_bookhighlights\local\contents::early_script());
+        }
+        if (!$canhighlight) {
             return;
         }
         $PAGE->requires->js_call_amd('local_bookhighlights/highlighter', 'init', [

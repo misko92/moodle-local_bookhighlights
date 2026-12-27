@@ -37,6 +37,25 @@ The highlight bar goes under `.fhb-head` and only text inside `.fhb-body` can be
 Pages without `class="fhb"` are left alone. Elements with the class `fhb-video` are skipped when
 highlighting.
 
+The book look itself (header, serif text, figures, tables, video boxes, Key terms box, print layout) is in this
+plugin's `styles.css`, under `.fhb`. Because it is not inside the page, saving a book page in Moodle's editor
+cannot break it.
+
+## Book menu
+
+When a course has two or more book pages, each book page gets a **Contents** list: every
+book page the student can open, grouped by course section (the section the student is in starts
+open), with the current page marked. On a wide screen it sits beside the page and stays in view;
+on an iPad in portrait, a phone, or with the course index open it is behind a **Sections** button
+in the page header. Previous / next section links sit at the end of the page. Pages named
+"Section 1.2: Title" (or "Book 1.2: Title") show as "1.2  Title". The menu is not printed.
+
+## Listen
+A **Listen** button in the bar reads the section aloud with the device's own voice (Web Speech API). It starts at
+the first paragraph on screen, marks the paragraph being read and keeps it in view. A small player at the bottom
+has back, pause, next, speed (1×, 1.25×, 0.75×) and stop. Tables, video boxes and animations are skipped.
+Browsers without speech synthesis do not show the button.
+
 ## How highlights survive edits
 Each highlight is stored by the text it covers plus up to 64 characters on each side and a position hint,
 measured on the page text with whitespace collapsed. After a page is regenerated, highlights re-attach

@@ -25,11 +25,13 @@ import Ajax from 'core/ajax';
 import Notification from 'core/notification';
 import {getStrings} from 'core/str';
 import {buildIndex, describeRange, locate, wrap, unwrap} from 'local_bookhighlights/anchor';
+import {makeButton as makeListenButton} from 'local_bookhighlights/listen';
 
 const COLOURS = ['yellow', 'green', 'blue', 'pink'];
 const STRINGS = ['hint', 'teachersees', 'mynotes', 'allmyhighlights', 'classhighlights', 'addnote', 'savenote',
     'delete', 'close', 'nonote', 'colour_yellow', 'colour_green', 'colour_blue', 'colour_pink', 'notfound',
-    'notfoundinfo', 'notelabel', 'deletenoteconfirm', 'nohighlightsyet', 'thissection', 'move', 'print', 'mynotesprint'];
+    'notfoundinfo', 'notelabel', 'deletenoteconfirm', 'nohighlightsyet', 'thissection', 'move', 'print', 'mynotesprint',
+    'listen', 'listenpause', 'listenresume', 'listenstop', 'listenprev', 'listennext', 'listenspeed', 'listenplayer'];
 
 let root;
 let cmid;
@@ -495,6 +497,7 @@ const printBook = () => {
     const book = root.closest('.fhb');
     const clone = book.cloneNode(true);
     clone.querySelectorAll('.fbh-ui, .fhb-pdf').forEach((n) => n.remove());
+    clone.querySelectorAll('.fbh-reading').forEach((n) => n.classList.remove('fbh-reading'));
     const withnotes = [...items.values()].filter((i) => i.h.note).sort((a, b) => a.start - b.start);
     if (withnotes.length) {
         const sec = el('section', 'fhb-keyterms');
@@ -507,7 +510,10 @@ const printBook = () => {
         });
         clone.querySelector('.fhb-body').appendChild(sec);
     }
-    const styles = [...book.parentElement.querySelectorAll('style')].map((st) => st.outerHTML).join('');
+    // The book's look comes from the site stylesheets (this plugin's styles.css); older pages also carry a <style> of their own.
+    const styles = [...document.querySelectorAll('link[rel="stylesheet"]')]
+        .map((l) => '<link rel="stylesheet" href="' + l.href.replace(/"/g, '&quot;') + '">').join('') +
+        [...book.parentElement.querySelectorAll('style')].map((st) => st.outerHTML).join('');
     const title = (book.querySelector('.fhb-title') || {}).textContent || document.title;
     const w = window.open('', '_blank');
     if (!w) {
@@ -517,7 +523,7 @@ const printBook = () => {
     const doc = w.document;
     doc.open();
     doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
-        '<title></title>' + styles + '<style>' + MARKCSS + '</style></head>' +
+        '<title></title>' + styles + '<style>@page{margin:.55in}' + MARKCSS + '</style></head>' +
         '<body style="margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif"></body></html>');
     doc.close();
     doc.title = title;
@@ -526,18 +532,20 @@ const printBook = () => {
         w.focus();
         w.print();
     };
-    const imgs = [...doc.images].filter((im) => !im.complete);
-    if (!imgs.length) {
+    // Print once the pictures and stylesheets have loaded.
+    const waiting = [...doc.images].filter((im) => !im.complete)
+        .concat([...doc.querySelectorAll('link[rel="stylesheet"]')].filter((l) => !l.sheet));
+    if (!waiting.length) {
         setTimeout(go, 200);
     } else {
-        let left = imgs.length;
+        let left = waiting.length;
         const done = () => {
             left--;
             if (left === 0) {
                 setTimeout(go, 200);
             }
         };
-        imgs.forEach((im) => {
+        waiting.forEach((im) => {
             im.addEventListener('load', done);
             im.addEventListener('error', done);
         });
@@ -621,7 +629,12 @@ const buildDrawer = (title) => {
 };
 
 const buildBar = (courseid, canviewall) => {
-    const bar = el('div', 'fbh-ui fbh-bar');
+    // The page may already hold an empty bar (placed before the first paint): fill that one.
+    const slot = document.querySelector('.fbh-barslot');
+    const bar = slot || el('div', 'fbh-ui fbh-bar');
+    bar.replaceChildren();
+    bar.classList.remove('fbh-barslot');
+    bar.hidden = false;
     const info = el('div', 'fbh-barinfo');
     info.appendChild(el('span', 'fbh-hint', '🖍 ' + str.hint));
     info.appendChild(el('span', 'fbh-teachersees', str.teachersees));
@@ -629,7 +642,8 @@ const buildBar = (courseid, canviewall) => {
     const actions = el('div', 'fbh-baractions');
     const open = el('button', 'btn btn-sm btn-outline-secondary fbh-open-drawer');
     open.type = 'button';
-    countEl = el('span', '', '');
+    // Holds its place (and the bar its height) until the highlights arrive and give the real count.
+    countEl = el('span', '', str.mynotes.replace('{$a}', '…'));
     open.appendChild(countEl);
     open.addEventListener('click', () => {
         fillDrawer();
@@ -640,6 +654,10 @@ const buildBar = (courseid, canviewall) => {
     pr.type = 'button';
     pr.addEventListener('click', printBook);
     actions.appendChild(pr);
+    const listen = makeListenButton(root, str);
+    if (listen) {
+        actions.appendChild(listen);
+    }
     const all = el('a', 'btn btn-sm btn-link', str.allmyhighlights);
     all.href = M.cfg.wwwroot + '/local/bookhighlights/mine.php?id=' + courseid;
     actions.appendChild(all);
@@ -649,8 +667,9 @@ const buildBar = (courseid, canviewall) => {
         actions.appendChild(rep);
     }
     bar.appendChild(actions);
-    const head = root.closest('.fhb').querySelector('.fhb-head');
-    head.after(bar);
+    if (!slot) {
+        root.closest('.fhb').querySelector('.fhb-head').after(bar);
+    }
 };
 
 /**

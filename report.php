@@ -108,7 +108,7 @@ $counts = $DB->get_records_sql("SELECT cmid, COUNT(DISTINCT userid) AS students,
                               GROUP BY cmid", ['course' => $course->id]);
 
 $table = new html_table();
-$table->head = [get_string('section'), get_string('bookpage', 'local_bookhighlights'),
+$table->head = [get_string('topic'), get_string('bookpage', 'local_bookhighlights'),
     get_string('students'), get_string('highlights', 'local_bookhighlights'), get_string('notes', 'local_bookhighlights')];
 $table->attributes['class'] = 'generaltable';
 $modinfo = get_fast_modinfo($course);
