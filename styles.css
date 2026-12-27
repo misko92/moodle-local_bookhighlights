@@ -658,6 +658,22 @@
     padding: 4px;
 }
 
+/* Redrawn figures (SVG): transparent, so they sit on the page; a light and a dark copy, one shown per mode. */
+.fhb-fig.fhb-svg img {
+    background: none;
+    padding: 0;
+    border-radius: 0;
+}
+
+.fhb-fig.fhb-svg img.fhb-dark,
+[data-bs-theme="dark"] .fhb-fig.fhb-svg img.fhb-light {
+    display: none;
+}
+
+[data-bs-theme="dark"] .fhb-fig.fhb-svg img.fhb-dark {
+    display: block;
+}
+
 .fhb-anim {
     clear: both;
     margin: 1rem 0 1.3rem;
@@ -997,6 +1013,14 @@
 
     .fhb-anim-still {
         display: block;
+    }
+
+    [data-bs-theme="dark"] .fhb-fig.fhb-svg img.fhb-light {
+        display: block;
+    }
+
+    [data-bs-theme="dark"] .fhb-fig.fhb-svg img.fhb-dark {
+        display: none;
     }
 
     .fhb-anim-tip {
