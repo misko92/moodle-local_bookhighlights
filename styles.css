@@ -879,10 +879,77 @@
     background: rgba(255, 255, 255, .15);
 }
 
+/* PDF menu: "This section" / "Whole topic" (a <details>, so it works before the scripts load). */
+.fhb .fhb-pdfmenu {
+    position: absolute;
+    top: 1rem;
+    right: 1.2rem;
+    z-index: 5;
+}
+
+.fhb .fhb-pdfbtn {
+    display: inline-flex;
+    align-items: center;
+    padding: .3rem .75rem;
+    border: 1.5px solid rgba(255, 255, 255, .7);
+    border-radius: 999px;
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+
+.fhb .fhb-pdfbtn::-webkit-details-marker {
+    display: none;
+}
+
+.fhb .fhb-pdfbtn:hover,
+.fhb .fhb-pdfmenu[open] .fhb-pdfbtn {
+    background: rgba(255, 255, 255, .15);
+}
+
+.fhb .fhb-pdfpop {
+    position: absolute;
+    right: 0;
+    top: calc(100% + .35rem);
+    min-width: 10.5rem;
+    padding: .3rem 0;
+    border-radius: .6rem;
+    background: #fff;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+}
+
+.fhb .fhb-pdfpop a {
+    display: block;
+    padding: .5rem .9rem;
+    color: #1f2937;
+    text-decoration: none;
+    font-size: .92rem;
+    font-weight: 600;
+}
+
+.fhb .fhb-pdfpop a:hover,
+.fhb .fhb-pdfpop a:focus {
+    background: #eef4fb;
+}
+
 @media (max-width: 640px) {
-    .fhb a.fhb-pdf {
+    .fhb a.fhb-pdf,
+    .fhb .fhb-pdfmenu {
         position: static;
         margin-top: .6rem;
+    }
+
+    .fhb .fhb-pdfmenu {
+        display: inline-block;
+        position: relative;
+    }
+
+    .fhb .fhb-pdfpop {
+        right: auto;
+        left: 0;
     }
 }
 
@@ -901,6 +968,7 @@
     }
 
     .fhb a.fhb-pdf,
+    .fhb .fhb-pdfmenu,
     body .fbh-ui {
         display: none;
     }
@@ -1080,6 +1148,12 @@ div.no-overflow.fbh-bookwrap,
     position: static;
 }
 
+.fhb .fbh-headbtns .fhb-pdfmenu {
+    position: relative;
+    top: auto;
+    right: auto;
+}
+
 .fbh-tocbtn {
     display: inline-flex;
     align-items: center;
@@ -1102,7 +1176,8 @@ div.no-overflow.fbh-bookwrap,
         margin-top: .6rem;
     }
 
-    .fhb .fbh-headbtns a.fhb-pdf {
+    .fhb .fbh-headbtns a.fhb-pdf,
+    .fhb .fbh-headbtns .fhb-pdfmenu {
         margin-top: 0;
     }
 }

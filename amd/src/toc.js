@@ -73,7 +73,7 @@ export const init = () => {
         // Sits beside the PDF link at the top right of the header.
         const row = document.createElement('div');
         row.className = 'fbh-ui fbh-headbtns';
-        const pdf = head.querySelector('.fhb-pdf');
+        const pdf = head.querySelector('.fhb-pdfmenu, .fhb-pdf');
         row.appendChild(btn);
         if (pdf) {
             row.appendChild(pdf);
@@ -81,6 +81,20 @@ export const init = () => {
         head.appendChild(row);
         btn.hidden = false;
         btn.addEventListener('click', () => (toc.classList.contains('fbh-tocopen') ? close() : open()));
+    }
+    // PDF menu: close it on a tap elsewhere, on Escape, or once a choice opens.
+    const pdfmenu = book.querySelector('.fhb-pdfmenu');
+    if (pdfmenu) {
+        document.addEventListener('click', (e) => {
+            if (pdfmenu.open && (!pdfmenu.contains(e.target) || e.target.closest('.fhb-pdfpop a'))) {
+                pdfmenu.open = false;
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && pdfmenu.open) {
+                pdfmenu.open = false;
+            }
+        });
     }
     toc.querySelector('.fbh-tocclose').addEventListener('click', close);
     document.addEventListener('keydown', (e) => {

@@ -496,7 +496,7 @@ const MARKCSS = '.fbh-hl{color:inherit;padding:0;-webkit-print-color-adjust:exac
 const printBook = () => {
     const book = root.closest('.fhb');
     const clone = book.cloneNode(true);
-    clone.querySelectorAll('.fbh-ui, .fhb-pdf').forEach((n) => n.remove());
+    clone.querySelectorAll('.fbh-ui, .fhb-pdf, .fhb-pdfmenu').forEach((n) => n.remove());
     clone.querySelectorAll('.fbh-reading').forEach((n) => n.classList.remove('fbh-reading'));
     const withnotes = [...items.values()].filter((i) => i.h.note).sort((a, b) => a.start - b.start);
     if (withnotes.length) {
