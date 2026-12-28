@@ -74,3 +74,11 @@ Moodle 5.2+.
 
 ## License
 GNU GPL v3 or later.
+
+## Home Screen app (0.4.0, with message_webpush 0.3.0)
+
+- Opening a book page asks the service worker to save the rest of that unit for offline reading.
+- Highlights and notes work on a saved page with no connection: they are kept on the device and sent,
+  in order, the next time the page is opened online (or when the connection comes back). A highlight that
+  did reach the server on a bad connection is not sent twice.
+- Listen keeps the screen on while it reads aloud.

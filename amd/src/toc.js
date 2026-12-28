@@ -120,4 +120,14 @@ export const init = () => {
     if (cur && toc.scrollHeight > toc.clientHeight) {
         toc.scrollTop = Math.max(0, cur.offsetTop - toc.clientHeight / 3);
     }
+
+    // Offline reading (Home Screen app): ask the service worker to save the rest of this unit too.
+    const group = cur && cur.closest('.fbh-tocgroup');
+    const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (group && sw && navigator.onLine) {
+        const urls = [...group.querySelectorAll('a[href]')].map((a) => a.href).filter((u) => u !== cur.href);
+        if (urls.length) {
+            sw.postMessage({type: 'message_webpush_save', urls});
+        }
+    }
 };

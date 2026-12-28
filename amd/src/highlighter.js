@@ -46,7 +46,154 @@ let pendingRange = null;
 let toolbarBusy = false;
 let lastColour = 'yellow';
 
-const call = (methodname, args) => Ajax.call([{methodname, args}])[0];
+const rawcall = (methodname, args) => Ajax.call([{methodname, args}])[0];
+
+// ---------- Offline (Home Screen app reading a saved page) ----------
+// Highlights are kept on the device per page. Changes made with no connection wait in a queue
+// and are sent, in order, the next time the page is opened (or the connection comes back).
+
+const GET = 'local_bookhighlights_get_highlights';
+const SAVE = 'local_bookhighlights_save_highlight';
+const DEL = 'local_bookhighlights_delete_highlight';
+const storeKey = () => 'fbh_offline_' + cmid;
+const load = () => {
+    try {
+        return JSON.parse(localStorage.getItem(storeKey())) || {list: [], queue: [], ids: {}};
+    } catch (e) {
+        return {list: [], queue: [], ids: {}};
+    }
+};
+const store = (d) => {
+    try {
+        localStorage.setItem(storeKey(), JSON.stringify(d));
+    } catch (e) {
+        // Storage full or blocked: offline copies just aren't kept.
+    }
+};
+// No answer at all (offline, server unreachable) as opposed to an error the server sent back.
+const isNetwork = (e) => !navigator.onLine || !e || !e.errorcode;
+const realId = (d, id) => (id < 0 && d.ids[id] ? d.ids[id] : id);
+const applyLocal = (d, m, args, id) => {
+    if (m === DEL) {
+        d.list = d.list.filter((h) => h.id !== id);
+        return;
+    }
+    const h = d.list.find((x) => x.id === id);
+    if (h) {
+        Object.assign(h, {colour: args.colour, note: args.note});
+    } else {
+        d.list.push({id, colour: args.colour, note: args.note || '', quote: args.quote, prefix: args.prefix,
+            suffix: args.suffix, pos: args.pos});
+    }
+};
+let flushing = null;
+const flush = () => {
+    flushing = flushing || (async() => {
+        const d = load();
+        // A highlight made on a bad connection may have reached the server even though no answer came back:
+        // look at what the server has before sending a new one again.
+        let server = null;
+        if (d.queue.some((op) => op.tmp)) {
+            try {
+                server = (await rawcall(GET, {cmid})).highlights;
+            } catch (e) {
+                return;
+            }
+        }
+        const same = (a, b) => a.quote === b.quote && a.prefix === b.prefix && a.suffix === b.suffix && a.pos === b.pos;
+        while (d.queue.length) {
+            const op = d.queue[0];
+            const args = {...op.args, id: realId(d, op.args.id)};
+            if (args.id < 0) {
+                d.queue.shift(); // Its creation never reached the server.
+                continue;
+            }
+            const there = op.tmp && server && server.find((h) => same(h, op.args) && !Object.values(d.ids).includes(h.id));
+            try {
+                const res = there ? await rawcall(op.m, {...args, id: there.id}) : await rawcall(op.m, args);
+                if (op.tmp) {
+                    d.ids[op.tmp] = res.id;
+                    const h = d.list.find((x) => x.id === op.tmp);
+                    if (h) {
+                        h.id = res.id;
+                    }
+                }
+            } catch (e) {
+                if (isNetwork(e)) {
+                    break;
+                }
+            }
+            d.queue.shift();
+            store(d);
+        }
+        store(d);
+    })().finally(() => {
+        flushing = null;
+    });
+    return flushing;
+};
+const call = async(methodname, args) => {
+    if (methodname === GET) {
+        // A network that hangs (Wi-Fi with no internet) gets 6 seconds, then the copy kept on the device is used.
+        const late = new Promise((resolve, reject) => {
+            setTimeout(() => reject(new Error('timeout')), 6000);
+        });
+        late.catch(() => null); // Losing the race is normal.
+        try {
+            await Promise.race([flush(), late]);
+            const res = await Promise.race([rawcall(methodname, args), late]);
+            const d = load();
+            if (!d.queue.length) {
+                d.list = res.highlights;
+                store(d);
+            }
+            return res;
+        } catch (e) {
+            if (!isNetwork(e)) {
+                throw e;
+            }
+            return {highlights: load().list};
+        }
+    }
+    if (methodname !== SAVE && methodname !== DEL) {
+        return rawcall(methodname, args);
+    }
+    let d = load();
+    const id = realId(d, args.id);
+    if (id >= 0 && !d.queue.length) {
+        try {
+            const res = await rawcall(methodname, {...args, id});
+            d = load();
+            applyLocal(d, methodname, args, methodname === SAVE ? res.id : id);
+            store(d);
+            return methodname === SAVE ? {...res, id: id || res.id} : res;
+        } catch (e) {
+            if (!isNetwork(e)) {
+                throw e;
+            }
+        }
+    }
+    // Offline (or older changes still waiting): queue it and answer as the server would.
+    d = load();
+    if (methodname === SAVE && args.id === 0) {
+        const tmp = -Date.now();
+        d.queue.push({m: SAVE, args: {...args}, tmp});
+        applyLocal(d, SAVE, args, tmp);
+        store(d);
+        return {id: tmp};
+    }
+    const create = args.id < 0 && d.queue.find((op) => op.tmp === args.id);
+    if (create && methodname === SAVE) {
+        Object.assign(create.args, {colour: args.colour, note: args.note});
+    } else if (create) {
+        d.queue = d.queue.filter((op) => op !== create);
+    } else {
+        d.queue.push({m: methodname, args: {...args}});
+    }
+    applyLocal(d, methodname, args, args.id);
+    store(d);
+    return {id: args.id};
+};
 
 const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -716,6 +863,7 @@ export const init = async(cm, courseid, canviewall) => {
     }
     updateCount();
 
+    window.addEventListener('online', () => flush().catch(() => null));
     document.addEventListener('selectionchange', onSelectionChange);
     if (window.visualViewport) {
         // Keep docked boxes at the bottom of what's visible (zoom, scrolling, on-screen keyboard).

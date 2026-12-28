@@ -127,7 +127,20 @@ const mark = () => {
     }
 };
 
+let awakeSent = false;
+
+/**
+ * Ask the Home Screen app to keep the screen on while reading aloud (message_webpush listens; harmless otherwise).
+ */
+const keepAwake = () => {
+    if (playing !== awakeSent) {
+        awakeSent = playing;
+        document.dispatchEvent(new CustomEvent('message_webpush:awake', {detail: {on: playing, reason: 'listen'}}));
+    }
+};
+
 const refresh = () => {
+    keepAwake();
     if (!player) {
         return;
     }
