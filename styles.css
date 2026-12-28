@@ -683,6 +683,10 @@
     background: #fff;
 }
 
+[data-bs-theme="dark"] .fhb-anim {
+    background: var(--paper);
+}
+
 .fhb-anim-still {
     display: none;
     width: 100%;
@@ -1472,4 +1476,26 @@ div.no-overflow.fbh-bookwrap,
     .fhb .fhb-solbtn + .fhb-solution > p:first-child {
         display: block;
     }
+}
+
+/* Orbital-diagram boxes written in the reading text (doc2page: ↑↓ ↑ ↑ → one box per group). */
+.fhb-orb {
+    display: inline-flex;
+    vertical-align: middle;
+    margin: 0 .15em;
+}
+
+.fhb-orb-box {
+    display: inline-block;
+    min-width: 1.9em;
+    height: 1.5em;
+    line-height: 1.5em;
+    text-align: center;
+    border: 1.5px solid currentColor;
+    font-weight: 600;
+    letter-spacing: -.12em;
+}
+
+.fhb-orb-box + .fhb-orb-box {
+    border-left: none;
 }
