@@ -1129,15 +1129,13 @@ div.no-overflow.fbh-bookwrap,
     cursor: pointer;
 }
 
-.fbh-tocgroup ul,
-.fbh-tocsingle {
+.fbh-tocgroup ul {
     list-style: none;
     margin: 0;
     padding: 0 0 .4rem;
 }
 
-.fbh-tocgroup a,
-.fbh-tocsingle a {
+.fbh-tocgroup a {
     display: flex;
     gap: .5rem;
     padding: .4rem .9rem .4rem 1.4rem;
@@ -1147,26 +1145,13 @@ div.no-overflow.fbh-bookwrap,
 }
 
 .fbh-tocgroup a:hover,
-.fbh-tocgroup a:focus,
-.fbh-tocsingle a:hover,
-.fbh-tocsingle a:focus {
+.fbh-tocgroup a:focus {
     background: var(--accent-soft);
 }
 
-.fbh-tocgroup a[aria-current="page"],
-.fbh-tocsingle a[aria-current="page"] {
+.fbh-tocgroup a[aria-current="page"] {
     border-left-color: var(--accent);
     background: var(--accent-soft);
-    font-weight: 600;
-}
-
-/* A unit with one book page: a plain row, lined up with the group headings. */
-.fbh-tocsingle {
-    padding: 0;
-}
-
-.fbh-tocsingle a {
-    padding-left: .9rem;
     font-weight: 600;
 }
 

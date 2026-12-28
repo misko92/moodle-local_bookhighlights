@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_bookhighlights';
-$plugin->version   = 2026122800;
+$plugin->version   = 2026122801;
 $plugin->requires  = 2026042000; // Moodle 5.2.
 $plugin->supported = [502, 503];
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.3.1';
+$plugin->release   = '0.3.2';

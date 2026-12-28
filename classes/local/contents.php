@@ -119,11 +119,6 @@ class contents {
             return html_writer::tag('li', html_writer::tag('a', $inner, $attrs));
         };
         foreach ($groups as $g) {
-            if (count($g['items']) == 1) {
-                // One page only: a plain link, no group to open.
-                $out .= html_writer::tag('ul', $link($g['items'][0]), ['class' => 'fbh-tocsingle']);
-                continue;
-            }
             // Same name on every topic: opening one closes the others (accordion).
             $attrs = ['class' => 'fbh-tocgroup', 'name' => 'fbh-tocgroup'] + ($g['current'] ? ['open' => 'open'] : []);
             $out .= html_writer::start_tag('details', $attrs);
