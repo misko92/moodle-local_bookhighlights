@@ -689,6 +689,15 @@
     height: auto;
 }
 
+.fhb-sim {
+    padding: .3rem;
+    background: transparent; /* the sim draws its own light or dark panel */
+}
+
+[data-bs-theme="dark"] .fhb-anim figcaption {
+    color: var(--muted);
+}
+
 .fhb-anim figcaption {
     font-size: .92rem;
     line-height: 1.45;
@@ -946,6 +955,12 @@
     font-weight: 600;
 }
 
+.fhb .fhb-pdfpop a.fbh-printmine {
+    margin-top: .25rem;
+    padding-top: .6rem;
+    border-top: 1px solid rgba(0, 0, 0, .1);
+}
+
 .fhb .fhb-pdfpop a:hover,
 .fhb .fhb-pdfpop a:focus {
     background: #eef4fb;
@@ -1031,6 +1046,10 @@
         content: " (In FHSChem this picture moves.)";
     }
 
+    .fhb-sim figcaption::after {
+        content: " (In FHSChem you can try this yourself.)";
+    }
+
     .fhb .fhb-h3 {
         break-after: avoid;
     }
@@ -1106,13 +1125,15 @@ div.no-overflow.fbh-bookwrap,
     cursor: pointer;
 }
 
-.fbh-tocgroup ul {
+.fbh-tocgroup ul,
+.fbh-tocsingle {
     list-style: none;
     margin: 0;
     padding: 0 0 .4rem;
 }
 
-.fbh-tocgroup a {
+.fbh-tocgroup a,
+.fbh-tocsingle a {
     display: flex;
     gap: .5rem;
     padding: .4rem .9rem .4rem 1.4rem;
@@ -1122,13 +1143,26 @@ div.no-overflow.fbh-bookwrap,
 }
 
 .fbh-tocgroup a:hover,
-.fbh-tocgroup a:focus {
+.fbh-tocgroup a:focus,
+.fbh-tocsingle a:hover,
+.fbh-tocsingle a:focus {
     background: var(--accent-soft);
 }
 
-.fbh-tocgroup a[aria-current="page"] {
+.fbh-tocgroup a[aria-current="page"],
+.fbh-tocsingle a[aria-current="page"] {
     border-left-color: var(--accent);
     background: var(--accent-soft);
+    font-weight: 600;
+}
+
+/* A unit with one book page: a plain row, lined up with the group headings. */
+.fbh-tocsingle {
+    padding: 0;
+}
+
+.fbh-tocsingle a {
+    padding-left: .9rem;
     font-weight: 600;
 }
 
@@ -1320,5 +1354,122 @@ div.no-overflow.fbh-bookwrap,
 @media (max-width: 640px) {
     .fbh-barslot .fbh-baractions {
         min-height: 66px;
+    }
+}
+
+/* Worked examples and "Going further" boxes (AP book). */
+.fhb {
+    --example: #b45309;
+    --example-soft: #fdf6ec;
+    --further: #6b46c1;
+    --further-soft: #f4f0fb;
+}
+
+[data-bs-theme="dark"] .fhb {
+    --example: #f0a55a;
+    --example-soft: #2b231a;
+    --further: #b39cf0;
+    --further-soft: #241f33;
+}
+
+.fhb .fhb-example,
+.fhb .fhb-further {
+    clear: both;
+    margin: 1.2rem 0;
+    padding: .2rem 1.1rem .8rem;
+    border-radius: 8px;
+}
+
+.fhb .fhb-example {
+    background: var(--example-soft);
+    border-left: 4px solid var(--example);
+}
+
+.fhb .fhb-further {
+    background: var(--further-soft);
+    border: 1px dashed var(--further);
+}
+
+.fhb .fhb-example .fhb-h4 {
+    color: var(--example);
+}
+
+.fhb .fhb-further > .fhb-h4 {
+    color: var(--further);
+}
+
+.fhb .fhb-further .fhb-example {
+    background: var(--paper);
+}
+
+.fhb .fhb-answer {
+    margin: .8rem 0 0;
+    padding-top: .6rem;
+    border-top: 1px solid var(--rule);
+}
+
+.fhb .fhb-answer .fhb-anslabel {
+    color: var(--example);
+}
+
+@media print {
+    .fhb .fhb-example,
+    .fhb .fhb-further {
+        break-inside: avoid-page;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
+
+/* Worked examples: the solution folds away behind a "Show solution" button (examples.js). */
+.fhb .fhb-solbtn {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    margin: .4rem 0 .2rem;
+    padding: .35rem .9rem;
+    font: 600 .95rem/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--example);
+    background: var(--paper);
+    border: 1.5px solid var(--example);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.fhb .fhb-solbtn::before {
+    content: "\25B8";
+    transition: transform .15s;
+}
+
+.fhb .fhb-solbtn[aria-expanded="true"]::before {
+    transform: rotate(90deg);
+}
+
+.fhb .fhb-solbtn:hover,
+.fhb .fhb-solbtn:focus-visible {
+    background: var(--example);
+    color: var(--paper);
+}
+
+.fhb .fhb-solution.fhb-folded {
+    display: none;
+}
+
+/* The "Solution" label repeats the button, so it shows only in print. */
+.fhb .fhb-solbtn + .fhb-solution > p:first-child {
+    display: none;
+}
+
+@media print {
+    .fhb .fhb-solbtn {
+        display: none;
+    }
+
+    .fhb .fhb-solution.fhb-folded {
+        display: block;
+    }
+
+    .fhb .fhb-solbtn + .fhb-solution > p:first-child {
+        display: block;
     }
 }

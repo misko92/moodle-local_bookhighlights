@@ -39,6 +39,8 @@ class hook_callbacks {
         if (!book::is_book_cm($PAGE->cm)) {
             return;
         }
+        // Worked examples: "Show solution" buttons (for everyone who can see the page).
+        $PAGE->requires->js_call_amd('local_bookhighlights/examples', 'init');
         $toc = \local_bookhighlights\local\contents::html($PAGE->cm);
         if ($toc !== '') {
             $PAGE->requires->js_call_amd('local_bookhighlights/toc', 'init');

@@ -30,7 +30,8 @@ import {makeButton as makeListenButton} from 'local_bookhighlights/listen';
 const COLOURS = ['yellow', 'green', 'blue', 'pink'];
 const STRINGS = ['hint', 'teachersees', 'mynotes', 'allmyhighlights', 'classhighlights', 'addnote', 'savenote',
     'delete', 'close', 'nonote', 'colour_yellow', 'colour_green', 'colour_blue', 'colour_pink', 'notfound',
-    'notfoundinfo', 'notelabel', 'deletenoteconfirm', 'nohighlightsyet', 'thissection', 'move', 'print', 'mynotesprint',
+    'notfoundinfo', 'notelabel', 'deletenoteconfirm', 'nohighlightsyet', 'thissection', 'move', 'print', 'printmine',
+    'mynotesprint',
     'listen', 'listenpause', 'listenresume', 'listenstop', 'listenprev', 'listennext', 'listenspeed', 'listenplayer'];
 
 let root;
@@ -650,10 +651,23 @@ const buildBar = (courseid, canviewall) => {
         drawer.classList.toggle('fbh-open');
     });
     actions.appendChild(open);
-    const pr = el('button', 'btn btn-sm btn-outline-secondary fbh-printbtn', str.print);
-    pr.type = 'button';
-    pr.addEventListener('click', printBook);
-    actions.appendChild(pr);
+    // Printing with my highlights + notes is a choice in the page's PDF menu; pages without that menu keep a Print button.
+    const pdfpop = root.closest('.fhb') && root.closest('.fhb').querySelector('.fhb-pdfpop');
+    if (pdfpop) {
+        const mine = el('a', 'fbh-printmine', str.printmine);
+        mine.href = '#';
+        mine.setAttribute('role', 'button');
+        mine.addEventListener('click', (e) => {
+            e.preventDefault();
+            printBook();
+        });
+        pdfpop.appendChild(mine);
+    } else {
+        const pr = el('button', 'btn btn-sm btn-outline-secondary fbh-printbtn', str.print);
+        pr.type = 'button';
+        pr.addEventListener('click', printBook);
+        actions.appendChild(pr);
+    }
     const listen = makeListenButton(root, str);
     if (listen) {
         actions.appendChild(listen);

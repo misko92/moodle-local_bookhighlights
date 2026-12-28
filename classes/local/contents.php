@@ -37,6 +37,14 @@ class contents {
     public static function groups(cm_info $current): array {
         $modinfo = $current->get_modinfo();
         $instances = book::book_page_instances($current->course);
+        $coursectx = $current->context->get_course_context();
+        // A subsection (e.g. "Lecture 9.1" inside "Unit 9") is listed under its parent section, so a unit
+        // shows all its book pages together instead of one group per lecture.
+        $groupof = function ($section) {
+            $delegate = $section->get_component_instance();
+            $parent = $delegate ? $delegate->get_parent_section() : null;
+            return $parent ?: $section;
+        };
         $groups = [];
         foreach ($modinfo->get_section_info_all() as $section) {
             $items = [];
@@ -46,19 +54,22 @@ class contents {
                     $items[] = $cm;
                 }
             }
-            if ($items) {
-                $groups[] = [
-                    'name' => format_string(
-                        get_section_name($current->course, $section),
-                        true,
-                        ['context' => $current->context->get_course_context()]
-                    ),
-                    'current' => $section->section == $current->sectionnum,
-                    'items' => $items,
-                ];
+            if (!$items) {
+                continue;
+            }
+            $group = $groupof($section);
+            $groups[$group->section] ??= [
+                'name' => format_string(get_section_name($current->course, $group), true, ['context' => $coursectx]),
+                'current' => false,
+                'items' => [],
+            ];
+            $groups[$group->section]['items'] = array_merge($groups[$group->section]['items'], $items);
+            if ($section->section == $current->sectionnum) {
+                $groups[$group->section]['current'] = true;
             }
         }
-        return $groups;
+        ksort($groups);
+        return array_values($groups);
     }
 
     /**
@@ -96,22 +107,30 @@ class contents {
         $out .= html_writer::tag('button', '×', ['type' => 'button', 'class' => 'fbh-tocclose',
             'aria-label' => $str('tocclose'), 'title' => $str('tocclose')]);
         $out .= html_writer::end_div();
+        $link = function (cm_info $cm) use ($current): string {
+            [$num, $title] = self::label($cm);
+            $inner = ($num !== '' ? html_writer::tag('span', s($num), ['class' => 'fbh-tocnum']) : '')
+                . html_writer::tag('span', $title, ['class' => 'fbh-toclabel']);
+            // Class nav-link: the theme's dark mode underlines every other link.
+            $attrs = ['href' => $cm->url->out(false), 'class' => 'nav-link'];
+            if ($cm->id == $current->id) {
+                $attrs['aria-current'] = 'page';
+            }
+            return html_writer::tag('li', html_writer::tag('a', $inner, $attrs));
+        };
         foreach ($groups as $g) {
+            if (count($g['items']) == 1) {
+                // One page only: a plain link, no group to open.
+                $out .= html_writer::tag('ul', $link($g['items'][0]), ['class' => 'fbh-tocsingle']);
+                continue;
+            }
             // Same name on every topic: opening one closes the others (accordion).
             $attrs = ['class' => 'fbh-tocgroup', 'name' => 'fbh-tocgroup'] + ($g['current'] ? ['open' => 'open'] : []);
             $out .= html_writer::start_tag('details', $attrs);
             $out .= html_writer::tag('summary', $g['name']);
             $out .= html_writer::start_tag('ul');
             foreach ($g['items'] as $cm) {
-                [$num, $title] = self::label($cm);
-                $inner = ($num !== '' ? html_writer::tag('span', s($num), ['class' => 'fbh-tocnum']) : '')
-                    . html_writer::tag('span', $title, ['class' => 'fbh-toclabel']);
-                // Class nav-link: the theme's dark mode underlines every other link.
-                $attrs = ['href' => $cm->url->out(false), 'class' => 'nav-link'];
-                if ($cm->id == $current->id) {
-                    $attrs['aria-current'] = 'page';
-                }
-                $out .= html_writer::tag('li', html_writer::tag('a', $inner, $attrs));
+                $out .= $link($cm);
             }
             $out .= html_writer::end_tag('ul') . html_writer::end_tag('details');
         }
