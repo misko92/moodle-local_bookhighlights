@@ -61,6 +61,16 @@ Each highlight is stored by the text it covers plus up to 64 characters on each 
 measured on the page text with whitespace collapsed. After a page is regenerated, highlights re-attach
 unless the highlighted words themselves were rewritten. Those show under "Text changed" in the drawer.
 
+## Book links (0.5.0)
+
+A quiz question (or any text) can point at a book page without knowing its id on this site: give the page an
+activity ID number such as `bk-chemab-6.4` and link to `/local/bookhighlights/goto.php?b=bk-chemab-6.4`.
+Up to three pages can be named (`b`, `b2`, `b3`), e.g. the same idea in two courses' books; each user goes to
+the first one they can open (they must be able to enter the course and see the page), a teacher who can open
+several gets a choice. With [filter_lecturelinks](https://github.com/misko92/moodle-filter_lecturelinks) 0.2.0
+a `<p class="bk-review">` paragraph holding such a link is labelled with the page name, or hidden for users
+who cannot open any of the pages.
+
 ## Capabilities
 - `local/bookhighlights:highlight` (student, teacher, editingteacher, manager)
 - `local/bookhighlights:viewall` (teacher, editingteacher, manager), RISK_PERSONAL. Respects separate groups.
